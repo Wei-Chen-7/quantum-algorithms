@@ -70,8 +70,24 @@ SWAP = np.array(
 
 
 def controlled(U: np.ndarray) -> np.ndarray:
-    """Build the controlled version of a single-qubit gate ``U`` (control = q0)."""
+    """Build the controlled version of a gate ``U`` (control = q0).
+
+    Identity when the control qubit is ``|0>``, ``U`` when it is ``|1>``. ``U``
+    may act on any number of qubits, so ``controlled(X)`` is CNOT and
+    ``controlled(SWAP)`` is the Fredkin gate; phase estimation uses it to
+    control a whole modular-multiplication unitary.
+    """
     U = np.asarray(U, dtype=complex)
-    out = np.eye(4, dtype=complex)
-    out[2:, 2:] = U
+    d = U.shape[0]
+    out = np.eye(2 * d, dtype=complex)
+    out[d:, d:] = U  # the control=|1> block
     return out
+
+
+def cphase(theta: float) -> np.ndarray:
+    """Controlled-phase gate diag(1, 1, 1, e^{i theta}).
+
+    Symmetric in its two qubits (it is diagonal), which is why the QFT can read
+    it as "rotate q_i conditioned on q_j" without worrying about which is which.
+    """
+    return controlled(phase(theta))

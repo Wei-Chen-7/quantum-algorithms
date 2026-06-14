@@ -43,3 +43,11 @@ def test_deutsch_jozsa_constant():
 
 def test_deutsch_jozsa_balanced():
     assert algorithms.deutsch_jozsa(n=3, oracle="balanced", seed=0) == "balanced"
+
+
+@pytest.mark.parametrize(
+    "secret", ["0", "1", "101", "1101", "0000", "1111", "10110100"]
+)
+def test_bernstein_vazirani_recovers_secret(secret):
+    """The hidden string comes back exactly, in a single oracle query."""
+    assert algorithms.bernstein_vazirani(secret, seed=0) == secret

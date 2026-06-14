@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import gates
+from .qft import iqft
 from .statevector import Register
 
 
@@ -120,3 +121,77 @@ def deutsch_jozsa(n: int, oracle: str, seed: int | None = None) -> str:
     # Measure the input register: all-zeros => constant, else balanced.
     bits = "".join(str(reg.measure(q)) for q in range(n))
     return "constant" if bits == "0" * n else "balanced"
+
+
+# --- Quantum phase estimation -------------------------------------------
+
+def phase_estimation(unitary: np.ndarray, eigenstate, t: int):
+    """Estimate the eigenphase ``phi`` of ``unitary`` from one of its eigenstates.
+
+    Given ``U |u> = e^{2 pi i phi} |u>``, lay out ``t`` counting qubits (q0..q_{t-1},
+    q0 most-significant) above the target qubits holding ``|u>``. Hadamard the
+    counting register, kick the phase back with controlled ``U^{2^p}`` powers, then
+    inverse-QFT: the counting register collapses onto ``round(phi * 2^t)``.
+
+    Returns ``(phi_hat, probs)`` where ``phi_hat`` is the most likely estimate and
+    ``probs[x]`` is the probability of reading the integer ``x`` (estimate
+    ``x / 2^t``) -- i.e. the readout histogram. The canonical demo is a
+    ``gates.phase(2*pi*phi)`` gate with eigenstate ``|1>``.
+    """
+    U = np.asarray(unitary, dtype=complex)
+    m = int(round(np.log2(U.shape[0])))  # target qubits carrying the eigenstate
+    target = list(range(t, t + m))
+
+    # Prepare |0>^t (counting) tensor |u> (target). The counting register is the
+    # most-significant block, so |u> lands in the first 2^m amplitudes.
+    reg = Register(t + m)
+    u = np.asarray(eigenstate, dtype=complex).reshape(-1)
+    u = u / np.linalg.norm(u)
+    psi = np.zeros(2 ** (t + m), dtype=complex)
+    psi[: 2**m] = u
+    reg.state = psi.reshape((2,) * (t + m))
+
+    for q in range(t):
+        reg.apply(gates.H, [q])
+    # Counting qubit c controls U^{2^{t-1-c}} so the kicked-back phases spell out
+    # phi in binary across the register.
+    for c in range(t):
+        U_pow = np.linalg.matrix_power(U, 2 ** (t - 1 - c))
+        reg.apply(gates.controlled(U_pow), [c] + target)
+
+    iqft(reg, range(t))
+
+    # Marginalize the target qubits to get the counting-register readout.
+    probs = reg.probabilities().reshape(2**t, -1).sum(axis=1)
+    phi_hat = int(np.argmax(probs)) / 2**t
+    return phi_hat, probs
+
+
+# --- Bernstein-Vazirani --------------------------------------------------
+
+def bernstein_vazirani(secret: str, seed: int | None = None) -> str:
+    """Recover a hidden bitstring ``s`` from ``f(x) = s . x (mod 2)`` in one query.
+
+    Where Deutsch-Jozsa asks a yes/no question, Bernstein-Vazirani reads out all
+    ``n`` bits of ``s`` at once: the phase oracle (a CNOT into a ``|->`` ancilla
+    for every set bit of ``s``) stamps ``(-1)^{s.x}`` onto the inputs, and the
+    surrounding Hadamards turn that into ``|s>`` exactly. Classically you would
+    need ``n`` queries, one per bit.
+    """
+    n = len(secret)
+    reg = Register(n + 1, seed=seed)
+
+    # Ancilla q_n in |->; inputs in uniform superposition.
+    reg.apply(gates.X, [n])
+    for q in range(n + 1):
+        reg.apply(gates.H, [q])
+
+    # Phase oracle for f(x) = s . x: a CNOT from input i wherever s_i = 1.
+    for i, bit in enumerate(secret):
+        if bit == "1":
+            reg.apply(gates.CNOT, [i, n])
+
+    for q in range(n):
+        reg.apply(gates.H, [q])
+
+    return "".join(str(reg.measure(q)) for q in range(n))
