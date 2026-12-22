@@ -28,7 +28,7 @@ def main():
     cases = [(0.625, "phi = 5/8 (exact in 3 bits)"), (1 / 3, "phi = 1/3 (not representable)")]
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5), sharey=True)
-    for ax, (phi, title) in zip(axes, cases):
+    for ax, (phi, title) in zip(axes, cases, strict=True):
         phi_hat, probs = algorithms.phase_estimation(gates.phase(2 * np.pi * phi), [0, 1], t)
         xs = np.arange(N) / N
         ax.bar(xs, probs, width=1.0 / N, color="C0", align="center")

@@ -51,3 +51,21 @@ def test_deutsch_jozsa_balanced():
 def test_bernstein_vazirani_recovers_secret(secret):
     """The hidden string comes back exactly, in a single oracle query."""
     assert algorithms.bernstein_vazirani(secret, seed=0) == secret
+
+
+@pytest.mark.parametrize("n", range(2, 11))
+def test_grover_default_iterations_are_optimal(n):
+    """No nearby iteration count beats the default, which matches the theory."""
+    theta = np.arcsin(2 ** (-n / 2))
+    reg, k = algorithms.grover(n, "1" * n)
+
+    def success(j):
+        return np.sin((2 * j + 1) * theta) ** 2
+
+    assert reg.probabilities()[-1] == pytest.approx(success(k), abs=1e-10)
+    assert success(k) >= max(success(k - 1), success(k + 1))
+
+
+def test_bernstein_vazirani_rejects_non_binary_secret():
+    with pytest.raises(ValueError):
+        algorithms.bernstein_vazirani("102")

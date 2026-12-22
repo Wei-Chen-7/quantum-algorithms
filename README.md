@@ -132,9 +132,10 @@ secret  10110100  ->  measured  10110100   [OK]  (1 query vs 8 classical)
 ## Quickstart
 
 ```bash
-pip install -r requirements.txt     # numpy + pytest (matplotlib only for the plots)
+pip install -r requirements.txt     # numpy + pytest
+pip install matplotlib             # only for the *_plot.py scripts
 
-python -m pytest -q                 # 103 tests: gates, simulator, algorithms
+python -m pytest -q                 # 132 tests: gates, simulator, algorithms
 python examples/grover_demo.py
 python examples/teleportation_demo.py
 python examples/qpe_demo.py
@@ -153,7 +154,7 @@ from qsim import Register, gates
 reg = Register(2)            # |00>
 reg.apply(gates.H, [0])      # superposition on qubit 0
 reg.apply(gates.CNOT, [0, 1])  # entangle -> Bell state
-print(reg.prob_dict())       # {'00': 0.5, '11': 0.5}
+print(reg.prob_dict())       # {'00': 0.5, '11': 0.5} up to rounding
 print(reg.sample(shots=1000))  # measurement statistics
 ```
 
@@ -167,6 +168,9 @@ U = U.reshape([2]*k + [2]*k)                       # outputs | inputs
 state = np.tensordot(U, state, axes=(inputs, qubits))
 state = np.moveaxis(state, range(k), qubits)        # put axes back
 ```
+
+Diagonal gates (`Z`, `S`, `T`, `CZ`, the QFT's controlled phases) skip the
+contraction: they just rescale the affected slices of the state.
 
 Measurement marginalizes `|amplitude|²` over the other qubits, samples an
 outcome, projects out the inconsistent half, and renormalizes — the Born rule
@@ -182,7 +186,7 @@ qsim/
   qft.py          # qft, iqft (Hadamards + controlled rotations + swaps)
   shor.py         # modmul_unitary, convergents, order_find, shor
 examples/         # runnable demos (+ figures)
-tests/            # 103 pytest checks
+tests/            # 132 pytest checks
 ```
 
 ## References

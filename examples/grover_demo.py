@@ -11,8 +11,6 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir))
 
-import numpy as np  # noqa: E402
-
 from qsim import algorithms  # noqa: E402
 
 

@@ -96,10 +96,8 @@ def order_find(a: int, N: int, t: int | None = None, m: int | None = None) -> in
     # the smallest such q over all peaks is the order itself.
     orders = set()
     for x in np.nonzero(probs > 1e-9)[0]:
-        x = int(x)
-        if x == 0:
-            continue
-        for _, q in convergents(x, 2**t):
+        # x = 0 reads as 0/1, i.e. q = 1, which only passes the check if a == 1.
+        for _, q in convergents(int(x), 2**t):
             if 0 < q < N and pow(a, q, N) == 1:
                 orders.add(q)
     return min(orders) if orders else None
@@ -109,13 +107,16 @@ def shor(N: int, a: int, t: int | None = None):
     """Factor ``N`` using base ``a`` via quantum order finding.
 
     Returns a pair of nontrivial factors ``(p, q)`` with ``p * q == N``, or
-    ``None`` if this ``a`` is unlucky (odd order, or ``a^{r/2} == -1``) and a
-    different base should be tried. Even classically-easy cases are short-
-    circuited: ``N`` even, or ``a`` already sharing a factor with ``N``.
+    ``None`` if this ``a`` is unlucky (odd order, ``a^{r/2} == -1``, or ``a`` a
+    multiple of ``N``) and a different base should be tried, or if ``N = 2``,
+    which has no nontrivial factors. Classically-easy cases are short-circuited:
+    ``N`` even, or ``a`` already sharing a factor with ``N``.
     """
     if N % 2 == 0:
-        return (2, N // 2)
+        return (2, N // 2) if N > 2 else None
     g = gcd(a, N)
+    if g == N:  # a is a multiple of N: the common factor is N itself
+        return None
     if g != 1:
         return (g, N // g)  # a accidentally shares a factor with N -- take it
 

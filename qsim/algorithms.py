@@ -1,4 +1,4 @@
-"""Three canonical quantum algorithms, built on the statevector simulator.
+"""Canonical quantum algorithms, built on the statevector simulator.
 
 Each function is written to be read: the quantum-circuit steps appear in the
 same order you would draw them on paper.
@@ -18,15 +18,18 @@ from .statevector import Register
 def grover(n: int, marked: str, iterations: int | None = None, seed: int | None = None):
     """Grover search over ``2^n`` items for the ``marked`` bitstring.
 
-    Returns ``(register, iterations)``. With the optimal number of iterations
-    ~ (pi/4) sqrt(2^n), the marked state's probability approaches 1.
+    Returns ``(register, iterations)``. After ``k`` iterations the marked state
+    has probability ``sin^2((2k+1) theta)`` with ``sin(theta) = 1/sqrt(2^n)``, so
+    the default is the ``k`` nearest ``pi/(4 theta) - 1/2``, i.e. about
+    ``(pi/4) sqrt(2^n)`` for large ``n``.
     """
     if len(marked) != n:
         raise ValueError("marked bitstring length must equal n")
 
     N = 2**n
     if iterations is None:
-        iterations = max(1, round((np.pi / 4) * np.sqrt(N)))
+        theta = np.arcsin(1 / np.sqrt(N))
+        iterations = max(1, round(np.pi / (4 * theta) - 0.5))
 
     reg = Register(n, seed=seed)
 
@@ -178,6 +181,8 @@ def bernstein_vazirani(secret: str, seed: int | None = None) -> str:
     surrounding Hadamards turn that into ``|s>`` exactly. Classically you would
     need ``n`` queries, one per bit.
     """
+    if set(secret) - {"0", "1"}:
+        raise ValueError("secret must contain only '0' and '1'")
     n = len(secret)
     reg = Register(n + 1, seed=seed)
 

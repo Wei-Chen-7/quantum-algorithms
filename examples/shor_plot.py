@@ -43,7 +43,7 @@ def main():
     cases = [(7, 15, 8), (2, 21, 8)]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
 
-    for ax, (a, N, t) in zip(axes, cases):
+    for ax, (a, N, t) in zip(axes, cases, strict=True):
         probs = order_finding_readout(a, N, t)
         r = next(k for k in range(1, N) if pow(a, k, N) == 1)
         ax.bar(np.arange(2**t), probs, width=1.0, color="C0")

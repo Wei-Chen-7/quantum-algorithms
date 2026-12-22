@@ -31,7 +31,21 @@ class Register:
         """Apply a ``2^k x 2^k`` gate ``U`` to the listed ``qubits`` (in order)."""
         qubits = list(qubits)
         k = len(qubits)
-        U = np.asarray(U, dtype=complex).reshape([2] * k + [2] * k)
+        U = np.asarray(U, dtype=complex).reshape(2**k, 2**k)
+
+        # A diagonal gate (Z, S, T, the QFT's controlled phases...) mixes nothing:
+        # it only rescales the slices whose diagonal entry is not 1.
+        nonzero = np.count_nonzero(U)
+        if nonzero <= 2**k and nonzero == np.count_nonzero(U.diagonal()):
+            diag = U.diagonal()
+            # A fresh copy in the same memory layout (order="K").
+            self.state = np.array(self.state, dtype=complex, order="K")
+            view = np.moveaxis(self.state, qubits, list(range(k)))
+            for i in np.flatnonzero(diag != 1):
+                view[np.unravel_index(i, (2,) * k)] *= diag[i]
+            return self
+
+        U = U.reshape([2] * k + [2] * k)
         # Contract U's input legs with the targeted qubit axes...
         self.state = np.tensordot(U, self.state, axes=(list(range(k, 2 * k)), qubits))
         # ...tensordot puts the k output legs up front; move them back into place.
@@ -44,6 +58,9 @@ class Register:
         This is the elementary action behind a Grover oracle and the
         ``2|0><0| - I`` reflection inside the diffusion operator.
         """
+        if len(bitstring) != self.n:
+            # A shorter index would silently flip a whole slice of the state.
+            raise ValueError("bitstring length must equal the number of qubits")
         idx = tuple(int(b) for b in bitstring)
         self.state[idx] *= -1.0
         return self
@@ -90,9 +107,12 @@ class Register:
         """Sample a full bitstring from |amplitudes|^2 and collapse to it."""
         probs = self.probabilities()
         i = int(self.rng.choice(len(probs), p=probs))
+        bits = format(i, f"0{self.n}b")
+        # Index the tensor directly: after `apply` the state is usually a
+        # non-contiguous view, so writing through reshape(-1) would hit a copy.
         self.state[...] = 0.0
-        self.state.reshape(-1)[i] = 1.0
-        return format(i, f"0{self.n}b")
+        self.state[tuple(int(b) for b in bits)] = 1.0
+        return bits
 
     def sample(self, shots: int = 1024) -> dict[str, int]:
         """Sample measurement outcomes ``shots`` times *without* collapsing."""

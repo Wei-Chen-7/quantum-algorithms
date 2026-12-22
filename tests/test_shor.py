@@ -1,7 +1,5 @@
 """Shor's algorithm must find true periods and factor 15 (and 21)."""
 
-from math import gcd
-
 import numpy as np
 import pytest
 
@@ -75,3 +73,12 @@ def test_shor_factors_21(a):
 def test_shor_lucky_common_factor():
     """If a shares a factor with N, Shor returns it without any quantum work."""
     assert shor.shor(15, 6) == (3, 5)
+
+
+def test_order_of_one_is_one():
+    assert shor.order_find(1, 15) == 1
+
+
+@pytest.mark.parametrize("N,a", [(15, 15), (15, 0), (7, 7), (2, 1)])
+def test_shor_never_returns_trivial_factors(N, a):
+    assert shor.shor(N, a) is None
